@@ -35,3 +35,6 @@ research/references/
 # The machine-global excludes file ignores *.md; documentation is first-class here.
 !*.md
 !**/*.md
+
+# Scratch space for local CI helper scripts.
+.tmp/

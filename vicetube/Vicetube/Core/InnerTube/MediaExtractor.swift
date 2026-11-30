@@ -185,7 +185,7 @@ public struct MediaExtractor: Sendable {
             }
         }
         // Current shape: the duration is a badge drawn over the thumbnail.
-        if let badge = firstString(atKeyPath: ["thumbnailBadgeViewModel", "text"], in: object),
+        if let badge = firstString(atKeyPath: ["thumbnailBadgeViewModel", "text"], in: .object(object)),
            Self.isDuration(badge) {
             return badge
         }
