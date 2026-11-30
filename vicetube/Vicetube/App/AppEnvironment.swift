@@ -39,11 +39,13 @@ public final class AppEnvironment: ObservableObject {
     public var queue: Queue { engine.queue }
 
     private init() {
-        // Ordering matters: the engine receives the environment's client rather
-        // than building its own, so the network configuration exists exactly once.
-        let innerTube = InnerTubeClient()
+        // Ordering matters: one HTTP client serves every InnerTube and RSS
+        // request, and the engine receives the environment's client rather than
+        // building its own, so network configuration exists exactly once.
+        let http = HTTPClient()
+        let innerTube = InnerTubeClient(http: http)
         self.innerTube = innerTube
-        self.rss = RSSFeedClient()
+        self.rss = RSSFeedClient(http: http)
         self.library = LibraryStore()
         self.engine = PlaybackEngine(client: innerTube, nowPlaying: NowPlayingCenter())
 

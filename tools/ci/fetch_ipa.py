@@ -228,6 +228,7 @@ def main() -> None:
 
     logs = job_logs(run["id"])
     out_dir = args.out or Path("outputs") / run["head_sha"][:7]
+    out_dir.mkdir(parents=True, exist_ok=True)
     failed = run["conclusion"] != "success"
     if args.logs or failed:
         write_logs(out_dir / "logs", logs)
