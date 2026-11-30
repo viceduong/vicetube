@@ -161,6 +161,28 @@ def job_logs(run_id: int) -> dict[str, str]:
     return logs
 
 
+def write_logs(directory: Path, logs: dict[str, str]) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, text in logs.items():
+        (directory / f"{name}.log").write_text(text, encoding="utf-8")
+
+
+# A failed run is the case where the logs matter most, so the errors are lifted
+# out of them rather than left for a human to grep: Swift reports a batch per
+# build, and reading them off the console is the whole feedback loop.
+ERROR_LINE = re.compile(r":\s*(error|warning):\s|\.swift:\d+:\d+: error:")
+
+
+def failure_lines(logs: dict[str, str]) -> list[str]:
+    """The compiler/linker diagnostics from a failed job, deduplicated."""
+    seen: dict[str, None] = {}
+    for name, text in logs.items():
+        for line in clean_log(text).splitlines():
+            if ERROR_LINE.search(line):
+                seen.setdefault(line.strip(), None)
+    return list(seen)
+
+
 # -------------------------------------------------------------------- artifacts
 
 
@@ -203,17 +225,18 @@ def main() -> None:
     run = api(f"/actions/runs/{args.run}") if args.run else newest_run()
     if args.wait and run["status"] != "completed":
         run = wait_for(run["id"])
-    if run["conclusion"] != "success":
-        sys.exit(f"run {run['id']} is {run['status']}/{run['conclusion']}; nothing to fetch")
 
     logs = job_logs(run["id"])
-    short_sha = run["head_sha"][:7]
-    out_dir = args.out or Path("outputs") / short_sha
-    out_dir.mkdir(parents=True, exist_ok=True)
-    if args.logs:
-        (out_dir / "logs").mkdir(exist_ok=True)
-        for name, text in logs.items():
-            (out_dir / "logs" / f"{name}.log").write_text(text, encoding="utf-8")
+    out_dir = args.out or Path("outputs") / run["head_sha"][:7]
+    failed = run["conclusion"] != "success"
+    if args.logs or failed:
+        write_logs(out_dir / "logs", logs)
+
+    if failed:
+        print(f"run {run['id']} {run['status']}/{run['conclusion']}: {run['html_url']}")
+        for line in failure_lines(logs):
+            print(f"  {line}")
+        sys.exit(f"logs in {out_dir}/logs")
 
     builds = []
     for artifact in api(f"/actions/runs/{run['id']}/artifacts")["artifacts"]:

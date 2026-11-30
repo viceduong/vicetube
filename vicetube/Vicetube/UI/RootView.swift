@@ -56,14 +56,19 @@ struct ListenView: View {
             .navigationTitle("Listen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                if let item = engine.currentItem {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button {
-                            Task { await toggleSubscribe(for: item) }
-                        } label: {
-                            Image(systemName: "dot.radiowaves.left.and.right")
-                        }
+                // A conditional `ToolbarItem` is only unambiguous with the iOS 16
+                // `ToolbarContentBuilder` (`buildOptional`); on iOS 15 the builder
+                // has no `if`, so the button is always present and merely
+                // disabled. It stays visible on purpose: it is the only place
+                // the channel of the current track can be subscribed to.
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button {
+                        guard let item = engine.currentItem else { return }
+                        Task { await toggleSubscribe(for: item) }
+                    } label: {
+                        Image(systemName: "dot.radiowaves.left.and.right")
                     }
+                    .disabled(engine.currentItem == nil)
                 }
             }
         }
