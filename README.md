@@ -13,7 +13,8 @@ The answer is yes, with two distinct routes — see `vicetube/docs/RESEARCH.md`.
 ## Layout
 
 ```
-vicetube/                Xcode project (iOS 17+, Swift 5, no external deps)
+vicetube/                iOS app (iOS 17+, Swift 5, no external deps)
+  project.yml            XcodeGen spec — the .xcodeproj is generated, not committed
   Vicetube/App/          composition root + @main
   Vicetube/Core/         networking, InnerTube, playback, library
   Vicetube/CarPlay/      template scene (audio) + raw-window scene (video)
@@ -47,14 +48,28 @@ research/
 
 ## Requirements
 
-- Xcode 16 or newer (the project uses `objectVersion 77` synchronized folders).
+- Nothing but git: `Vicetube.ipa` is built by GitHub Actions on a macOS runner
+  (`.github/workflows/ios-build.yml`) — see **Build the IPA** below.
+- To build locally: XcodeGen (`brew install xcodegen`) plus Xcode 15 or newer.
 - iOS 17+ device. CarPlay functionality requires a paid Apple Developer
   account with the CarPlay entitlements granted — request them at
-  <https://developer.apple.com/contact/carplay/>.
+  <https://developer.apple.com/contact/carplay/>. Without a grant the CI
+  TrollStore builds apply the entitlements with `ldid` instead.
 - Your own signing team: `DEVELOPMENT_TEAM` is intentionally empty.
 
-See `vicetube/docs/BUILD.md` for build steps, the two entitlements files, and a
-table of common failures.
+## Build the IPA
+
+```bash
+git push origin main     # Actions → "iOS IPA" → artifact "Vicetube-ipa"
+```
+
+Three files come out of one build: `Vicetube-unsigned.ipa` (Sideloadly /
+AltStore, signed with your Apple ID), `Vicetube-trollstore-audio.ipa` and
+`Vicetube-trollstore-video.ipa` (`ldid`-signed with the CarPlay entitlements,
+installed via TrollStore).
+
+See `vicetube/docs/BUILD.md` for the local build, the two entitlements files,
+and a table of common failures.
 
 ## Legal
 

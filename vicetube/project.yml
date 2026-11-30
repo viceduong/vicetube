@@ -1,0 +1,68 @@
+# XcodeGen spec — the single source of truth for Vicetube.xcodeproj.
+#
+#   cd vicetube && xcodegen generate
+#
+# The .xcodeproj is generated, never committed (see ../.gitignore). Regenerating
+# is deterministic, so there is exactly one description of the project and it is
+# the one CI builds.
+
+name: Vicetube
+
+options:
+  bundleIdPrefix: app.vicetube
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    # The Swift 5 language mode default. Pinned explicitly because the
+    # concurrency annotations in the sources are written for `minimal`.
+    SWIFT_STRICT_CONCURRENCY: minimal
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+
+targets:
+  Vicetube:
+    type: application
+    platform: iOS
+    sources:
+      - path: Vicetube
+    settings:
+      base:
+        PRODUCT_NAME: Vicetube
+        PRODUCT_BUNDLE_IDENTIFIER: app.vicetube.Vicetube
+        # The Info.plist is hand-written (it declares the two CarPlay scene
+        # configurations), so Xcode must not synthesise one.
+        GENERATE_INFOPLIST_FILE: NO
+        INFOPLIST_FILE: BuildSupport/Info.plist
+        # Audio-only CarPlay entitlement by default; switch to
+        # BuildSupport/Vicetube+Video.entitlements once Apple grants video.
+        # The CI TrollStore builds sign with both variants explicitly.
+        CODE_SIGN_ENTITLEMENTS: BuildSupport/Vicetube.entitlements
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ENABLE_PREVIEWS: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+
+schemes:
+  Vicetube:
+    build:
+      targets:
+        Vicetube: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

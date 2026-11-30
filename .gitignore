@@ -1,6 +1,10 @@
 # Xcode
 build/
 DerivedData/
+# The project file is generated from vicetube/project.yml by XcodeGen.
+*.xcodeproj/
+# Local IPA packaging (the CI artifact is the deliverable).
+vicetube/dist/
 *.xcuserstate
 xcuserdata/
 *.moved-aside

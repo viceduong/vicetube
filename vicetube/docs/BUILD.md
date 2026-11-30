@@ -1,30 +1,85 @@
-# Build and signing
+# Build, packaging and signing
 
 ## Requirements
 
-* Xcode 16 or later (the project uses `objectVersion 77` and a synchronized
-  folder group, so Xcode 16+ is required — Xcode 15 cannot open it).
-* iOS 17.0+ deployment target.
-* A paid Apple Developer account for anything CarPlay-related. A free Apple ID
-  cannot hold the entitlements and the app will simply never appear on a head
-  unit.
+* **XcodeGen** (`brew install xcodegen`). `Vicetube.xcodeproj` is *generated*
+  from `vicetube/project.yml` and is not committed — the YAML is the single
+  source of truth for the project.
+* Xcode 15 or later, only if you want to open/run it locally. It is **not**
+  needed to produce an `.ipa`: CI builds on a macOS runner.
+* iOS 17.0+ deployment target (the sources use `@Observable`).
+* A paid Apple Developer account **with the CarPlay entitlements granted** for
+  the sanctioned route. Request them at
+  <https://developer.apple.com/contact/carplay/>. A free Apple ID cannot hold
+  them. The TrollStore route below exists precisely because grants are gated.
 
-## Open and run
+## Generate the project
 
 ```
-open vicetube/Vicetube.xcodeproj
+brew install xcodegen
+cd vicetube
+xcodegen generate            # writes Vicetube.xcodeproj
+open Vicetube.xcodeproj
 ```
 
-Then set your team:
+Then, to run from Xcode, set your team:
 
 1. Select the `Vicetube` target → **Signing & Capabilities**.
-2. Choose your team. `DEVELOPMENT_TEAM` is intentionally empty in the checked-in
-   project — the project is not tied to anyone's account.
-3. Change `PRODUCT_BUNDLE_IDENTIFIER` from `app.vicetube.Vicetube` to something
+2. Choose your team. `DEVELOPMENT_TEAM` is empty in `project.yml` on purpose —
+   the repository is not tied to anyone's account.
+3. Change `PRODUCT_BUNDLE_IDENTIFIER` (`app.vicetube.Vicetube`) to something
    your account owns.
 
-The app builds and runs on iPhone with no CarPlay entitlement at all: the phone
-experience (search, library, video) does not depend on one.
+Editing the generated project in Xcode is throwaway work: change
+`project.yml` and regenerate. Nothing else needs Xcode.
+
+## Build an IPA
+
+`.github/workflows/ios-build.yml` runs on every push to `main`:
+
+```bash
+git push origin main
+# → Actions → "iOS IPA" → artifact "Vicetube-ipa"
+```
+
+The artifact holds three files, all built from the same unsigned Debug app:
+
+| File | Signing | Installs via |
+|---|---|---|
+| `Vicetube-unsigned.ipa` | none | Sideloadly / AltStore (signed with your Apple ID) |
+| `Vicetube-trollstore-audio.ipa` | `ldid` + `carplay-audio` | TrollStore |
+| `Vicetube-trollstore-video.ipa` | `ldid` + `carplay-audio` + `carplay-video` | TrollStore |
+
+The unsigned build carries no entitlements at all, so CarPlay appears only if
+your own provisioning profile has them. The `ldid` builds carry real
+entitlements without any Apple-signed profile — that is how a head unit gets
+video from an account Apple has not approved.
+
+Local equivalent (needs macOS + Xcode):
+
+```bash
+cd vicetube
+xcodegen generate
+xcodebuild -project Vicetube.xcodeproj -scheme Vicetube \
+  -destination 'generic/platform=iOS' -configuration Debug \
+  -derivedDataPath build/DerivedData clean build \
+  CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO
+APP=build/DerivedData/Build/Products/Debug-iphoneos/Vicetube.app
+mkdir -p dist/Payload && cp -R "$APP" dist/Payload/
+ditto -c -k --sequesterRsrc --keepParent dist/Payload dist/Vicetube-unsigned.ipa
+```
+
+Use `ditto`, not `zip`: the `.ipa` must keep the executable bit and symlinks.
+
+## Install on a device
+
+* **Sideloadly** (Windows/macOS) — drag the unsigned `.ipa`, enter an Apple ID,
+  install over USB. Free Apple IDs re-sign every 7 days.
+* **AltStore / SideStore** — same signing, with auto-refresh.
+* **TrollStore** — installs the `ldid` builds without re-signing, so their
+  CarPlay entitlements survive. Covers iOS 14.0–16.6.1 and 17.0; since this app
+  targets iOS 17.0, a TrollStore install needs a device on **iOS 17.0 exactly**
+  (making the app iOS 16-compatible would mean replacing `@Observable`).
 
 ## CarPlay entitlements
 
@@ -35,14 +90,11 @@ Two files exist on purpose:
 | `BuildSupport/Vicetube.entitlements` | `com.apple.developer.carplay-audio` | shipped default |
 | `BuildSupport/Vicetube+Video.entitlements` | `carplay-audio` + `carplay-video` | only after Apple grants video |
 
-`CODE_SIGN_ENTITLEMENTS` points at the audio-only file. Switching to the video
-file before the entitlement exists in your provisioning profile produces a build
-that installs but never appears on the head unit — the failure is silent, which
-is why the default is the safe one.
-
-To request the entitlements, use Apple's form:
-<https://developer.apple.com/contact/carplay/>. Grants are per developer account,
-not per app, and are not automatic with a paid account.
+`CODE_SIGN_ENTITLEMENTS` in `project.yml` points at the audio-only file.
+Switching to the video file before the entitlement exists in your provisioning
+profile produces a build that installs but never appears on the head unit — the
+failure is silent, which is why the default is the safe one. The CI
+`trollstore-video` artifact is the exception: it is not profile-checked.
 
 ## What each entitlement buys
 
@@ -72,8 +124,11 @@ from there whether an HLS stream or an audio-only track is requested.
 
 | Symptom | Cause |
 |---|---|
+| `xcodegen: command not found` | `brew install xcodegen` — the `.xcodeproj` is generated, never committed. |
 | App absent from the head unit | Profile lacks `carplay-audio`, or the bundle id changed without re-provisioning. |
 | Head unit shows the app but no video | `carplay-video` not granted, or the audio-only entitlements file is still selected. |
+| `codesign` / install refused on device | Unsigned CI build installed without Sideloadly/AltStore/TrollStore re-signing. |
+| TrollStore refuses the `.ipa` | Device is below 17.0 (the app's deployment target) or above 17.0. |
 | Playback silent, no error | A WebM/Opus audio track was selected. Filter to `audio/mp4` before ranking (see `StreamSelector`). |
 | Search returns nothing | The `IOS` client was used for `/search`; it returns only chips. Use `WEB`. |
 | `/player` returns `UNPLAYABLE` | The `WEB`/`MWEB` client was used; only `IOS` works without a PO token. |

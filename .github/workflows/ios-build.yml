@@ -1,0 +1,116 @@
+name: iOS IPA
+
+# Builds Vicetube.ipa on a macOS runner — the only way to produce an installable
+# binary from this repository, which is developed on Windows.
+#
+#   unsigned            → install with Sideloadly / AltStore (signed with your
+#                         own Apple ID; CarPlay works only if your provisioning
+#                         profile carries the CarPlay entitlements)
+#   trollstore-audio    → ldid-signed with carplay-audio
+#   trollstore-video    → ldid-signed with carplay-audio + carplay-video
+#
+# The TrollStore builds carry real entitlements without an Apple-signed profile,
+# which is the only route to a head unit for an account Apple has not granted
+# CarPlay access.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    name: Build IPA
+    runs-on: macos-15
+
+    env:
+      APP: build/DerivedData/Build/Products/Debug-iphoneos/Vicetube.app
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Show toolchain
+        run: |
+          xcode-select -p
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: |
+          curl -sL https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip -o /tmp/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcgen
+          sudo mkdir -p /usr/local/bin
+          sudo mv /tmp/xcgen/xcodegen/bin/xcodegen /usr/local/bin/xcodegen
+          xcodegen --version
+
+      - name: Generate Xcode project
+        working-directory: vicetube
+        run: |
+          xcodegen generate --spec project.yml
+          ls -la Vicetube.xcodeproj
+
+      - name: Build (Debug, unsigned)
+        working-directory: vicetube
+        run: |
+          set -eu
+          xcodebuild \
+            -project Vicetube.xcodeproj \
+            -scheme Vicetube \
+            -destination 'generic/platform=iOS' \
+            -configuration Debug \
+            -derivedDataPath build/DerivedData \
+            clean build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            PRODUCT_BUNDLE_IDENTIFIER=app.vicetube.Vicetube
+          ls -la "$APP"
+          echo "MinimumOSVersion: $(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist")"
+          echo "Scenes: $(/usr/libexec/PlistBuddy -c 'Print :UIApplicationSceneManifest' "$APP/Info.plist")"
+
+      - name: Package unsigned IPA
+        working-directory: vicetube
+        run: |
+          set -eu
+          rm -rf dist/unsigned
+          mkdir -p dist/unsigned/Payload
+          cp -R "$APP" dist/unsigned/Payload/
+          # ditto, not zip: it keeps the executable bit and symlinks intact.
+          ditto -c -k --sequesterRsrc --keepParent dist/unsigned/Payload dist/Vicetube-unsigned.ipa
+          ls -la dist/*.ipa
+
+      - name: Package TrollStore IPAs (ldid + CarPlay entitlements)
+        working-directory: vicetube
+        run: |
+          set -eu
+          brew install ldid
+          for variant in audio video; do
+            case "$variant" in
+              audio) ent="BuildSupport/Vicetube.entitlements" ;;
+              video) ent="BuildSupport/Vicetube+Video.entitlements" ;;
+            esac
+            out="dist/Vicetube-trollstore-$variant.ipa"
+            rm -rf "dist/$variant"
+            mkdir -p "dist/$variant/Payload"
+            cp -R "$APP" "dist/$variant/Payload/"
+            ldid -S"$PWD/$ent" "dist/$variant/Payload/Vicetube.app/Vicetube"
+            echo "=== $out entitlements"
+            ldid -e "dist/$variant/Payload/Vicetube.app/Vicetube"
+            ditto -c -k --sequesterRsrc --keepParent "dist/$variant/Payload" "$out"
+            ditto -x -k "$out" /tmp/verify-ipa-"$variant"
+            test -x /tmp/verify-ipa-"$variant/Payload/Vicetube.app/Vicetube"
+          done
+          ls -la dist/*.ipa
+
+      - name: Upload IPAs
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vicetube-ipa
+          path: vicetube/dist/*.ipa
+          retention-days: 14
