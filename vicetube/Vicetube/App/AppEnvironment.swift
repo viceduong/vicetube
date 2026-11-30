@@ -36,7 +36,7 @@ public final class AppEnvironment {
         self.innerTube = innerTube
         self.rss = RSSFeedClient()
         self.library = LibraryStore()
-        self.engine = PlaybackEngine(client: innerTube)
+        self.engine = PlaybackEngine(client: innerTube, nowPlaying: NowPlayingCenter())
 
         engine.queue.isRepeatEnabled = false
         attachLibraryToEngine()

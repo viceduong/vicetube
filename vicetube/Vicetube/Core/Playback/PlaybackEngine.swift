@@ -71,9 +71,13 @@ public final class PlaybackEngine {
     private var resolveTask: Task<Void, Never>?
     private var liveReloadTask: Task<Void, Never>?
 
+    /// `nowPlaying` is a required argument rather than a defaulted one: default
+    /// argument expressions are evaluated in a nonisolated context, and
+    /// `NowPlayingCenter` is main-actor isolated, so `= NowPlayingCenter()`
+    /// cannot be formed here. The composition root builds it anyway.
     public init(
         client: InnerTubeClient,
-        nowPlaying: NowPlayingCenter = NowPlayingCenter()
+        nowPlaying: NowPlayingCenter
     ) {
         // The player must exist before the layer that renders it, and both must
         // be assigned before any `self` use, so they are built from locals.

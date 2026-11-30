@@ -134,11 +134,17 @@ public final class CarPlayCoordinator {
         }
     }
 
+    /// A pushed template that starts empty and is filled in place.
+    ///
+    /// An empty template beats a synthetic "Loading…" row, which looked like a
+    /// video that could be selected. The native spinner is the right affordance
+    /// but only exists from iOS 18.4, so it is applied where available and older
+    /// CarPlay versions show their standard empty state until the rows land.
     private func loadingTemplate(title: String) -> CPListTemplate {
-        // `showsSpinnerWhileEmpty` is the native loading affordance; the previous
-        // synthetic "Loading…" row looked like a video that could be selected.
         let template = CPListTemplate(title: title, sections: [])
-        template.showsSpinnerWhileEmpty = true
+        if #available(iOS 18.4, *) {
+            template.showsSpinnerWhileEmpty = true
+        }
         return template
     }
 
@@ -228,7 +234,8 @@ public final class CarPlayCoordinator {
             guard let payload = try? await URLSession.shared.data(from: url).0,
                   let image = UIImage(data: payload)
             else { return }
-            item?.image = Self.square(image)
+            // `CPListItem.image` is get-only; `setImage(_:)` is the setter.
+            item?.setImage(Self.square(image))
         }
     }
 
