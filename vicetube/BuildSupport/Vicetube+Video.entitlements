@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	  CarPlay WITH video. Both keys are required together: signing with
+	  carplay-video alone builds and installs, but the app never appears on the
+	  head unit. Apple grants both per developer account on request at
+	  https://developer.apple.com/contact/carplay/ — a free Apple ID cannot hold
+	  them, and a paid account does not get them automatically.
+
+	  Switch the target to this file only after the grant appears in your
+	  provisioning profile. Until then, CarVideoSceneDelegate never runs and the
+	  app is a correct audio app.
+	-->
+	<key>com.apple.developer.carplay-audio</key>
+	<true/>
+	<key>com.apple.developer.carplay-video</key>
+	<true/>
+</dict>
+</plist>

@@ -1,0 +1,33 @@
+# Xcode
+build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+timeline.xctimeline
+playground.xcworkspace
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Packages/
+Package.resolved
+
+# macOS
+.DS_Store
+._*
+
+# Python (research probes)
+__pycache__/
+*.py[cod]
+
+# Third-party source clones used for research only — not part of this project.
+research/references/
+
+# The machine-global excludes file ignores *.md; documentation is first-class here.
+!*.md
+!**/*.md
