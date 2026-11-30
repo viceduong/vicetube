@@ -6,7 +6,6 @@ import SwiftUI
 /// playing, find something new, my subscriptions and playlists, and the video
 /// itself when parked.
 struct RootView: View {
-    @Environment(AppEnvironment.self) private var environment
     @State private var selection: Tab = .listen
 
     enum Tab: Hashable {
@@ -31,26 +30,26 @@ struct RootView: View {
                 .tabItem { Label("Video", systemImage: "rectangle.on.rectangle") }
                 .tag(Tab.video)
         }
-        .tint(.red)
+        .accentColor(.red)
     }
 }
 
 /// Now-playing on the phone: artwork, transport, and the queue.
 struct ListenView: View {
-    @Environment(AppEnvironment.self) private var environment
-
-    private var engine: PlaybackEngine { environment.engine }
+    @EnvironmentObject private var environment: AppEnvironment
+    @EnvironmentObject private var engine: PlaybackEngine
+    @EnvironmentObject private var queue: Queue
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             Group {
                 if let item = engine.currentItem {
                     player(for: item)
                 } else {
-                    ContentUnavailableView(
-                        "Nothing playing",
+                    EmptyStateView(
+                        title: "Nothing playing",
                         systemImage: "play.slash",
-                        description: Text("Search for a video or open your library to start listening.")
+                        message: "Search for a video or open your library to start listening."
                     )
                 }
             }
@@ -58,7 +57,7 @@ struct ListenView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if let item = engine.currentItem {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .navigationBarTrailing) {
                         Button {
                             Task { await toggleSubscribe(for: item) }
                         } label: {
@@ -68,6 +67,7 @@ struct ListenView: View {
                 }
             }
         }
+        .navigationViewStyle(.stack)
     }
 
     private func player(for item: MediaItem) -> some View {
@@ -161,12 +161,12 @@ struct ListenView: View {
 
     private var queueList: some View {
         List {
-            Section("Up next — \(engine.queue.sourceTitle)") {
-                ForEach(Array(engine.queue.items.enumerated()), id: \.element.videoID) { index, item in
+            Section("Up next — \(queue.sourceTitle)") {
+                ForEach(Array(queue.items.enumerated()), id: \.element.videoID) { index, item in
                     Button {
-                        engine.play(item, in: engine.queue.items, sourceTitle: engine.queue.sourceTitle)
+                        engine.play(item, in: queue.items, sourceTitle: queue.sourceTitle)
                     } label: {
-                        MediaRow(item: item, isCurrent: engine.queue.currentIndex == index)
+                        MediaRow(item: item, isCurrent: queue.currentIndex == index)
                     }
                     .buttonStyle(.plain)
                 }

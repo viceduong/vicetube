@@ -1,18 +1,17 @@
+import Combine
 import Foundation
-import Observation
 
 /// An ordered, observable play queue with an explicit cursor.
 ///
 /// Kept separate from the player so that CarPlay, the phone UI and the queue
 /// itself all read the same state without the player owning placement logic.
-@Observable
-public final class Queue {
-    public private(set) var items: [MediaItem] = []
-    public private(set) var currentIndex: Int?
+public final class Queue: ObservableObject {
+    @Published public private(set) var items: [MediaItem] = []
+    @Published public private(set) var currentIndex: Int?
     /// Source label shown in CarPlay ("Search results", a playlist, a channel).
-    public private(set) var sourceTitle: String = "Queue"
-    public var isRepeatEnabled = false
-    public var isShuffleEnabled = false
+    @Published public private(set) var sourceTitle: String = "Queue"
+    @Published public var isRepeatEnabled = false
+    @Published public var isShuffleEnabled = false
 
     public init() {}
 

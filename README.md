@@ -13,7 +13,7 @@ The answer is yes, with two distinct routes — see `vicetube/docs/RESEARCH.md`.
 ## Layout
 
 ```
-vicetube/                iOS app (iOS 17+, Swift 5, no external deps)
+vicetube/                iOS app (iOS 15+, Swift 5, no external deps)
   project.yml            XcodeGen spec — the .xcodeproj is generated, not committed
   Vicetube/App/          composition root + @main
   Vicetube/Core/         networking, InnerTube, playback, library
@@ -51,7 +51,7 @@ research/
 - Nothing but git: `Vicetube.ipa` is built by GitHub Actions on a macOS runner
   (`.github/workflows/ios-build.yml`) — see **Build the IPA** below.
 - To build locally: XcodeGen (`brew install xcodegen`) plus Xcode 15 or newer.
-- iOS 17+ device. CarPlay functionality requires a paid Apple Developer
+- iOS 15+ device. CarPlay functionality requires a paid Apple Developer
   account with the CarPlay entitlements granted — request them at
   <https://developer.apple.com/contact/carplay/>. Without a grant the CI
   TrollStore builds apply the entitlements with `ldid` instead.

@@ -6,24 +6,21 @@ import SwiftUI
 /// a thumbnail with audio behind it. The same `AVPlayerLayer` is shared with the
 /// CarPlay video window — whichever screen attached last owns the picture.
 struct VideoView: View {
-    @Environment(AppEnvironment.self) private var environment
-
-    private var engine: PlaybackEngine { environment.engine }
+    @EnvironmentObject private var environment: AppEnvironment
+    @EnvironmentObject private var engine: PlaybackEngine
 
     var body: some View {
-        @Bindable var environment = environment
-
-        NavigationStack {
+        NavigationView {
             VStack(spacing: 0) {
                 PlayerSurfaceView(surface: engine.renderLayer)
                     .aspectRatio(16.0 / 9.0, contentMode: .fit)
                     .background(.black)
                     .overlay {
                         if engine.currentItem == nil {
-                            ContentUnavailableView(
-                                "No video",
+                            EmptyStateView(
+                                title: "No video",
                                 systemImage: "rectangle.on.rectangle.slash",
-                                description: Text("Start playback from Search or Library.")
+                                message: "Start playback from Search or Library."
                             )
                             .background(.black.opacity(0.6))
                         } else if !engine.preferVideo {
@@ -37,7 +34,7 @@ struct VideoView: View {
                 List {
                     Section {
                         Toggle("Audio only", isOn: $environment.prefersAudioOnly)
-                            .onChange(of: environment.prefersAudioOnly) { _, _ in
+                            .onChange(of: environment.prefersAudioOnly) { _ in
                                 environment.reconcileVideoPreference()
                             }
                     } footer: {
@@ -52,9 +49,9 @@ struct VideoView: View {
                         Section("Playing") {
                             MediaRow(item: item, isCurrent: true)
                             if let source = engine.source {
-                                LabeledContent("Delivery", value: deliveryLabel(source))
+                                detailRow("Delivery", deliveryLabel(source))
                                 if source.isLive {
-                                    LabeledContent("Live", value: "Audio only — YouTube serves no HLS for live")
+                                    detailRow("Live", "Audio only — YouTube serves no HLS for live")
                                 }
                             }
                         }
@@ -65,7 +62,19 @@ struct VideoView: View {
             .navigationTitle("Video")
             .navigationBarTitleDisplayMode(.inline)
         }
+        .navigationViewStyle(.stack)
         .onAppear { environment.reconcileVideoPreference() }
+    }
+
+    /// `LabeledContent` only exists from iOS 16, so the row is spelled out.
+    private func detailRow(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+            Spacer(minLength: 12)
+            Text(value)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.trailing)
+        }
     }
 
     private func deliveryLabel(_ source: PlaybackSource) -> String {

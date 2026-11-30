@@ -38,3 +38,6 @@ research/references/
 
 # Scratch space for local CI helper scripts.
 .tmp/
+
+# CI helper output (downloaded by tools/ci/fetch_ipa.py)
+outputs/

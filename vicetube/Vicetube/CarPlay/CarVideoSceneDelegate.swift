@@ -26,11 +26,11 @@ public final class CarVideoSceneDelegate: UIResponder, UIWindowSceneDelegate {
         MainActor.assumeIsolated {
             let window = UIWindow(windowScene: windowScene)
             // The environment must be injected at the root: `CarVideoScreen`
-            // reads `@Environment(AppEnvironment.self)`, and a modifier applied
-            // inside its own body is evaluated after that read has already
-            // failed with "No Observable object of type AppEnvironment found".
+            // reads `@EnvironmentObject`, and a modifier applied inside its own
+            // body is evaluated after that read has already failed with
+            // "No ObservableObject of type AppEnvironment found".
             window.rootViewController = UIHostingController(
-                rootView: CarVideoScreen().environment(AppEnvironment.shared)
+                rootView: CarVideoScreen().environmentObject(AppEnvironment.shared)
             )
             window.makeKeyAndVisible()
             self.window = window
@@ -58,7 +58,7 @@ public final class CarVideoSceneDelegate: UIResponder, UIWindowSceneDelegate {
 /// violation on a head unit: playback control happens through the template
 /// scene's Now Playing and through the steering wheel.
 private struct CarVideoScreen: View {
-    @Environment(AppEnvironment.self) private var environment
+    @EnvironmentObject private var environment: AppEnvironment
 
     var body: some View {
         ZStack(alignment: .bottom) {

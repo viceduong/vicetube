@@ -9,7 +9,9 @@ import SwiftUI
 /// to the same `search` RPC, so paging has to remember which filter produced the
 /// continuation token it is following.
 struct SearchView: View {
-    @Environment(AppEnvironment.self) private var environment
+    @EnvironmentObject private var environment: AppEnvironment
+    @EnvironmentObject private var engine: PlaybackEngine
+    @EnvironmentObject private var library: LibraryStore
 
     @State private var query = ""
     @State private var scope: Scope = .videos
@@ -38,7 +40,7 @@ struct SearchView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             List {
                 if let errorMessage {
                     Section {
@@ -58,7 +60,7 @@ struct SearchView: View {
                 Section {
                     ForEach(items) { item in
                         Button {
-                            environment.engine.play(
+                            engine.play(
                                 item,
                                 in: items,
                                 sourceTitle: sourceTitle
@@ -87,14 +89,14 @@ struct SearchView: View {
             .navigationTitle("Search")
             .searchable(text: $query, prompt: "Videos, channels, topics")
             .onSubmit(of: .search) { Task { await search(reset: true) } }
-            .onChange(of: scope) { _, _ in
+            .onChange(of: scope) { _ in
                 // The filter is part of the query, so switching scope re-runs it
                 // rather than leaving stale rows under a different chip.
                 guard !submittedQuery.isEmpty else { return }
                 Task { await search(reset: true) }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Picker("Scope", selection: $scope) {
                         ForEach(Scope.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                     }
@@ -105,23 +107,28 @@ struct SearchView: View {
                 if isSearching && isEmpty {
                     ProgressView("Searching…")
                 } else if isEmpty && !isSearching && !submittedQuery.isEmpty {
-                    ContentUnavailableView.search(text: submittedQuery)
-                } else if isEmpty && !isSearching {
-                    ContentUnavailableView(
-                        "Search YouTube",
+                    EmptyStateView(
+                        title: "No results",
                         systemImage: "magnifyingglass",
-                        description: Text("Playback is audio-first; video plays in-app or on a CarPlay display when available.")
+                        message: "Nothing on YouTube matched “\(submittedQuery)” for this scope."
+                    )
+                } else if isEmpty && !isSearching {
+                    EmptyStateView(
+                        title: "Search YouTube",
+                        systemImage: "magnifyingglass",
+                        message: "Playback is audio-first; video plays in-app or on a CarPlay display when available."
                     )
                 }
             }
         }
+        .navigationViewStyle(.stack)
     }
 
     // MARK: - Rows
 
     @ViewBuilder
     private func playlistRow(_ playlist: PlaylistRef) -> some View {
-        let pinned = environment.library.playlists.contains { $0.playlistID == playlist.playlistID }
+        let pinned = library.playlists.contains { $0.playlistID == playlist.playlistID }
 
         Button {
             Task { await openPlaylist(playlist) }
@@ -140,13 +147,13 @@ struct SearchView: View {
         .swipeActions(edge: .trailing) {
             if pinned {
                 Button("Unpin", role: .destructive) {
-                    environment.library.removePlaylist(SavedPlaylist(playlist: playlist))
+                    library.removePlaylist(SavedPlaylist(playlist: playlist))
                 }
             } else {
                 Button("Pin") {
-                    environment.library.savePlaylist(playlist)
+                    library.savePlaylist(playlist)
                 }
-                .tint(.red)
+                .accentColor(.red)
             }
         }
     }
@@ -160,7 +167,7 @@ struct SearchView: View {
     }
 
     private func isCurrent(_ item: MediaItem) -> Bool {
-        environment.engine.currentItem?.videoID == item.videoID
+        engine.currentItem?.videoID == item.videoID
     }
 
     private func search(reset: Bool) async {
@@ -221,7 +228,7 @@ struct SearchView: View {
                 errorMessage = "That playlist has no playable videos."
                 return
             }
-            environment.engine.play(
+            engine.play(
                 first,
                 in: result.page.items,
                 sourceTitle: result.title ?? playlist.title

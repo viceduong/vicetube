@@ -7,7 +7,10 @@
   source of truth for the project.
 * Xcode 15 or later, only if you want to open/run it locally. It is **not**
   needed to produce an `.ipa`: CI builds on a macOS runner.
-* iOS 17.0+ deployment target (the sources use `@Observable`).
+* iOS 15.0+ deployment target. The one iOS 16 view this app wanted
+  (`ContentUnavailableView`) and the iOS 16 navigation container
+  (`NavigationStack`) are replaced by `EmptyStateView` and `NavigationView`, so
+  the app installs on every OS a CarPlay-capable phone can run.
 * A paid Apple Developer account **with the CarPlay entitlements granted** for
   the sanctioned route. Request them at
   <https://developer.apple.com/contact/carplay/>. A free Apple ID cannot hold
@@ -71,15 +74,31 @@ ditto -c -k --sequesterRsrc --keepParent dist/Payload dist/Vicetube-unsigned.ipa
 
 Use `ditto`, not `zip`: the `.ipa` must keep the executable bit and symlinks.
 
+To pull the newest CI build (or a specific run) onto any machine with Python 3
+and a stored GitHub credential — no browser, no `gh` CLI:
+
+```bash
+git push origin main
+python tools/ci/fetch_ipa.py --wait          # newest run on main
+python tools/ci/fetch_ipa.py --run 46406642099 --logs
+```
+
+It extracts the `.ipa` files into `outputs/<short-sha>/` and writes a
+`manifest.json` beside them: commit, run id, runner toolchain versions, and per
+IPA the size, SHA-256, bundle id, `MinimumOSVersion`, background modes, scene
+roles and which `com.apple.developer.carplay-*` claims are actually embedded in
+the binary. That last field is the one to read before installing — it is the
+difference between "CarPlay audio" and "no CarPlay at all".
+
 ## Install on a device
 
 * **Sideloadly** (Windows/macOS) — drag the unsigned `.ipa`, enter an Apple ID,
   install over USB. Free Apple IDs re-sign every 7 days.
 * **AltStore / SideStore** — same signing, with auto-refresh.
 * **TrollStore** — installs the `ldid` builds without re-signing, so their
-  CarPlay entitlements survive. Covers iOS 14.0–16.6.1 and 17.0; since this app
-  targets iOS 17.0, a TrollStore install needs a device on **iOS 17.0 exactly**
-  (making the app iOS 16-compatible would mean replacing `@Observable`).
+  CarPlay entitlements survive. Covers iOS 14.0–16.6.1 and 17.0; the app targets
+  iOS 15.0, so a TrollStore install needs a device in that range (TrollStore
+  itself stops at 17.0).
 
 ## CarPlay entitlements
 
@@ -128,7 +147,7 @@ from there whether an HLS stream or an audio-only track is requested.
 | App absent from the head unit | Profile lacks `carplay-audio`, or the bundle id changed without re-provisioning. |
 | Head unit shows the app but no video | `carplay-video` not granted, or the audio-only entitlements file is still selected. |
 | `codesign` / install refused on device | Unsigned CI build installed without Sideloadly/AltStore/TrollStore re-signing. |
-| TrollStore refuses the `.ipa` | Device is below 17.0 (the app's deployment target) or above 17.0. |
+| TrollStore refuses the `.ipa` | Device is outside TrollStore's 14.0–17.0 range (the app itself runs from iOS 15.0). |
 | Playback silent, no error | A WebM/Opus audio track was selected. Filter to `audio/mp4` before ranking (see `StreamSelector`). |
 | Search returns nothing | The `IOS` client was used for `/search`; it returns only chips. Use `WEB`. |
 | `/player` returns `UNPLAYABLE` | The `WEB`/`MWEB` client was used; only `IOS` works without a PO token. |

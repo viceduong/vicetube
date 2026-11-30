@@ -1,6 +1,6 @@
 import AVFoundation
+import Combine
 import Foundation
-import Observation
 import UIKit
 
 /// The app's single playback authority.
@@ -14,8 +14,7 @@ import UIKit
 /// server-muxed HLS for VOD, progressive `audio/mp4` for live and for
 /// audio-only mode. See `StreamSelector`.
 @MainActor
-@Observable
-public final class PlaybackEngine {
+public final class PlaybackEngine: ObservableObject {
     public enum State: Equatable {
         case idle
         case resolving(MediaItem)
@@ -26,17 +25,17 @@ public final class PlaybackEngine {
 
     // MARK: - Observable state
 
-    public private(set) var state: State = .idle
-    public private(set) var currentItem: MediaItem?
-    public private(set) var source: PlaybackSource?
-    public private(set) var elapsed: TimeInterval = 0
-    public private(set) var duration: TimeInterval?
-    public private(set) var isPlaying = false
+    @Published public private(set) var state: State = .idle
+    @Published public private(set) var currentItem: MediaItem?
+    @Published public private(set) var source: PlaybackSource?
+    @Published public private(set) var elapsed: TimeInterval = 0
+    @Published public private(set) var duration: TimeInterval?
+    @Published public private(set) var isPlaying = false
 
     /// When `false` the engine requests an audio-only stream, which is what a
     /// car with no CarPlay video entitlement needs — and what saves bandwidth
     /// on cellular.
-    public var preferVideo = true
+    @Published public var preferVideo = true
 
     public let queue = Queue()
     public let nowPlaying: NowPlayingCenter
@@ -59,9 +58,9 @@ public final class PlaybackEngine {
     /// last owns the picture. That is the correct behaviour: video shows where
     /// it is being watched.
     ///
-    /// Built eagerly in `init` rather than lazily: `@Observable` rewrites stored
-    /// properties into computed ones backed by underscored storage, and lazy
-    /// storage is not supported in that rewrite.
+    /// Built eagerly in `init` rather than lazily: `AVPlayerLayer` must exist
+    /// before the first view asks for it, and an `ObservableObject` publishes
+    /// changes rather than recomputing, so there is nothing to defer.
     public let renderLayer: AVPlayerLayer
 
     // MARK: - Private

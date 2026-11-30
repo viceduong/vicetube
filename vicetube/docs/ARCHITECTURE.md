@@ -24,7 +24,7 @@ simply does more when it is allowed to.
 Vicetube/
   App/
     VicetubeApp.swift          @main; activates the audio session
-    AppEnvironment.swift       composition root (@Observable singleton)
+    AppEnvironment.swift       composition root (ObservableObject singleton)
   Core/
     Networking/HTTPClient.swift        actor over URLSession
     InnerTube/
@@ -89,7 +89,7 @@ split the toggle and an audio-route change would fight over the same flag.
 
 ## 3. Playback
 
-`PlaybackEngine` is a `@MainActor @Observable` class holding one `AVPlayer`.
+`PlaybackEngine` is a `@MainActor ObservableObject` class holding one `AVPlayer`.
 Nothing else in the app touches `AVPlayer`.
 
 It also owns the process's **single** `AVPlayerLayer` (`renderLayer`).

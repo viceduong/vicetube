@@ -5,7 +5,9 @@ import SwiftUI
 /// Channels resolve through `/browse` and their videos come from the Atom feed
 /// (`RSSFeedClient`), which is stable where the channel Home tab is not.
 struct LibraryView: View {
-    @Environment(AppEnvironment.self) private var environment
+    @EnvironmentObject private var environment: AppEnvironment
+    @EnvironmentObject private var engine: PlaybackEngine
+    @EnvironmentObject private var library: LibraryStore
 
     @State private var addTarget = ""
     @State private var expandedChannel: String?
@@ -14,7 +16,7 @@ struct LibraryView: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        NavigationStack {
+        NavigationView {
             List {
                 Section("Add a channel") {
                     HStack {
@@ -30,10 +32,10 @@ struct LibraryView: View {
                 }
 
                 Section("Subscriptions") {
-                    if environment.library.subscriptions.isEmpty {
+                    if library.subscriptions.isEmpty {
                         Text("No subscriptions yet.").foregroundStyle(.secondary)
                     }
-                    ForEach(environment.library.subscriptions) { subscription in
+                    ForEach(library.subscriptions) { subscription in
                         DisclosureGroup(
                             isExpanded: Binding(
                                 get: { expandedChannel == subscription.channelID },
@@ -48,7 +50,7 @@ struct LibraryView: View {
                             } else if let videos = channelVideos[subscription.channelID], !videos.isEmpty {
                                 ForEach(videos) { video in
                                     Button {
-                                        environment.engine.play(video, in: videos, sourceTitle: subscription.title)
+                                        engine.play(video, in: videos, sourceTitle: subscription.title)
                                     } label: {
                                         MediaRow(item: video)
                                     }
@@ -62,7 +64,7 @@ struct LibraryView: View {
                                 Text(subscription.title)
                                 Spacer()
                                 Button {
-                                    environment.library.removeSubscription(subscription)
+                                    library.removeSubscription(subscription)
                                 } label: {
                                     Image(systemName: "minus.circle")
                                 }
@@ -73,11 +75,11 @@ struct LibraryView: View {
                 }
 
                 Section("Playlists") {
-                    if environment.library.playlists.isEmpty {
+                    if library.playlists.isEmpty {
                         Text("Pin a playlist from Search to see it here.")
                             .foregroundStyle(.secondary)
                     }
-                    ForEach(environment.library.playlists) { playlist in
+                    ForEach(library.playlists) { playlist in
                         Button {
                             Task { await playPlaylist(playlist) }
                         } label: {
@@ -85,21 +87,21 @@ struct LibraryView: View {
                         }
                         .swipeActions {
                             Button("Remove", role: .destructive) {
-                                environment.library.removePlaylist(playlist)
+                                library.removePlaylist(playlist)
                             }
                         }
                     }
                 }
 
                 Section("Recently played") {
-                    if environment.library.recents.isEmpty {
+                    if library.recents.isEmpty {
                         Text("Nothing yet.").foregroundStyle(.secondary)
                     }
-                    ForEach(environment.library.recents.prefix(20)) { entry in
+                    ForEach(library.recents.prefix(20)) { entry in
                         Button {
-                            environment.engine.play(
+                            engine.play(
                                 entry.item,
-                                in: environment.library.recents.map(\.item),
+                                in: library.recents.map(\.item),
                                 sourceTitle: "Recently played"
                             )
                         } label: {
@@ -111,10 +113,10 @@ struct LibraryView: View {
             }
             .navigationTitle("Library")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .navigationBarTrailing) {
                     Menu {
                         Button("Clear recently played", role: .destructive) {
-                            environment.library.clearRecents()
+                            library.clearRecents()
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
@@ -122,6 +124,7 @@ struct LibraryView: View {
                 }
             }
         }
+        .navigationViewStyle(.stack)
     }
 
     private func addChannel() async {
@@ -130,7 +133,7 @@ struct LibraryView: View {
         errorMessage = nil
         do {
             let channel = try await environment.innerTube.channel(target)
-            environment.library.toggleSubscription(channel)
+            library.toggleSubscription(channel)
             addTarget = ""
         } catch {
             errorMessage = error.localizedDescription
@@ -153,7 +156,7 @@ struct LibraryView: View {
         do {
             let result = try await environment.innerTube.playlist(playlist.playlistID)
             guard let first = result.page.items.first else { return }
-            environment.engine.play(first, in: result.page.items, sourceTitle: playlist.title)
+            engine.play(first, in: result.page.items, sourceTitle: playlist.title)
         } catch {
             errorMessage = error.localizedDescription
         }

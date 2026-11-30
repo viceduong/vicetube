@@ -1,5 +1,5 @@
+import Combine
 import Foundation
-import Observation
 
 /// Durable user library: subscriptions, pinned playlists, recently played.
 ///
@@ -9,11 +9,10 @@ import Observation
 /// here than a query engine — it makes the state inspectable during
 /// development and trivially migratable later.
 @MainActor
-@Observable
-public final class LibraryStore {
-    public private(set) var subscriptions: [Subscription] = []
-    public private(set) var playlists: [SavedPlaylist] = []
-    public private(set) var recents: [RecentEntry] = []
+public final class LibraryStore: ObservableObject {
+    @Published public private(set) var subscriptions: [Subscription] = []
+    @Published public private(set) var playlists: [SavedPlaylist] = []
+    @Published public private(set) var recents: [RecentEntry] = []
 
     private let fileURL: URL
     private let maximumRecents = 50

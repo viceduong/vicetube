@@ -4,7 +4,7 @@ import UIKit
 
 @main
 struct VicetubeApp: App {
-    @State private var environment = AppEnvironment.shared
+    @StateObject private var environment = AppEnvironment.shared
 
     init() {
         // One session, configured before any audio can start.
@@ -14,7 +14,7 @@ struct VicetubeApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
-                .environment(environment)
+                .vicetubeEnvironment(environment)
                 .task {
                     environment.reconcileVideoPreference()
                 }

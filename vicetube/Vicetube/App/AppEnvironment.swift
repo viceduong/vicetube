@@ -1,6 +1,6 @@
+import Combine
 import Foundation
-import Observation
-import UIKit
+import SwiftUI
 
 /// Process-wide composition root.
 ///
@@ -8,9 +8,14 @@ import UIKit
 /// CarPlay coordinator. SwiftUI views read this through the environment rather
 /// than constructing their own engines, which is what keeps the phone UI and
 /// the head unit in lockstep.
+///
+/// Observation is per object, not per property: a view that reads
+/// `engine.currentItem` observes the *engine*, so `engine`, `library` and
+/// `queue` are injected alongside the environment by
+/// `View.vicetubeEnvironment(_:)`. Reading them through `environment` still
+/// works, it just will not invalidate the view.
 @MainActor
-@Observable
-public final class AppEnvironment {
+public final class AppEnvironment: ObservableObject {
     public static let shared = AppEnvironment()
 
     public let engine: PlaybackEngine
@@ -19,15 +24,19 @@ public final class AppEnvironment {
     public let rss: RSSFeedClient
 
     /// Set while a CarPlay session is connected.
-    public var carPlayCoordinator: CarPlayCoordinator?
+    @Published public var carPlayCoordinator: CarPlayCoordinator?
     /// True once a drawable car window exists, i.e. `carplay-video` is granted.
-    public var hasCarDisplay = false
+    @Published public var hasCarDisplay = false
 
     /// The user's explicit "Audio only" choice. Kept here rather than on the
     /// engine so that `reconcileVideoPreference()` stays the single writer of
     /// `engine.preferVideo` — otherwise a settings toggle and an audio-route
     /// change would fight over the same flag.
-    public var prefersAudioOnly = false
+    @Published public var prefersAudioOnly = false
+
+    /// The engine's queue, re-exposed so the environment can hand the whole
+    /// observable graph to a scene in one call.
+    public var queue: Queue { engine.queue }
 
     private init() {
         // Ordering matters: the engine receives the environment's client rather
@@ -64,5 +73,20 @@ public final class AppEnvironment {
         guard wantsVideo != engine.preferVideo else { return }
         engine.preferVideo = wantsVideo
         engine.reloadCurrentItem()
+    }
+}
+
+extension View {
+    /// Injects every observable in the graph.
+    ///
+    /// Two scenes build root views — the phone window and the CarPlay video
+    /// window — and both need the same set, so the wiring lives in one place
+    /// and a view can never find a hole in its environment.
+    public func vicetubeEnvironment(_ environment: AppEnvironment) -> some View {
+        self
+            .environmentObject(environment)
+            .environmentObject(environment.engine)
+            .environmentObject(environment.library)
+            .environmentObject(environment.queue)
     }
 }
